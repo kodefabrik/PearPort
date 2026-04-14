@@ -1,0 +1,614 @@
+import sys
+import time
+import asyncio
+import logging
+import threading
+import subprocess
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+from flask import Blueprint, jsonify, request
+
+from pymobiledevice3.usbmux import list_devices
+from pymobiledevice3.cli.mounter import auto_mount
+from pymobiledevice3.lockdown import create_using_usbmux, create_using_tcp, get_mobdev2_lockdowns
+from pymobiledevice3.pair_records import get_preferred_pair_record, create_pairing_records_cache_folder
+from pymobiledevice3.services.amfi import AmfiService
+from pymobiledevice3.exceptions import DeviceHasPasscodeSetError, NoDeviceConnectedError
+from pymobiledevice3.remote.remote_service_discovery import RemoteServiceDiscoveryService
+from pymobiledevice3.remote.utils import stop_remoted_if_required, resume_remoted_if_required, get_rsds
+from pymobiledevice3.remote.tunnel_service import (
+    create_core_device_tunnel_service_using_rsd,
+    get_remote_pairing_tunnel_services,
+    start_tunnel,
+    create_core_device_tunnel_service_using_remotepairing,
+    get_core_device_tunnel_services,
+    CoreDeviceTunnelProxy,
+)
+from pymobiledevice3.osu.os_utils import get_os_utils
+from pymobiledevice3.bonjour import DEFAULT_BONJOUR_TIMEOUT
+from pymobiledevice3.pair_records import get_remote_pairing_record_filename, get_preferred_pair_record
+from pymobiledevice3.common import get_home_folder
+try:
+    from pymobiledevice3.cli.remote import cli_install_wetest_drivers
+except ImportError:
+    def cli_install_wetest_drivers():
+        pass
+
+logger = logging.getLogger("PearPort")
+
+device_bp = Blueprint('device', __name__)
+
+
+@dataclass
+class DeviceState:
+    udid: Optional[str] = None
+    ios_version: Optional[str] = None
+    connection_type: Optional[str] = None
+    rsd_host: Optional[str] = None
+    rsd_port: Optional[str] = None
+    rsd_data_map: dict = field(default_factory=dict)
+    wifi_address: Optional[str] = None
+    wifi_port: Optional[int] = None
+    lockdown: object = None
+    location: Optional[str] = None
+    terminate_tunnel: bool = False
+    terminate_location: bool = False
+    location_threads: list = field(default_factory=list)
+    pair_record: object = None
+    wifihost: Optional[str] = None
+    timeout: float = DEFAULT_BONJOUR_TIMEOUT
+
+
+# Module-level singleton
+state = DeviceState()
+
+OSUTILS = get_os_utils()
+
+
+def is_major_version_17_or_greater(version_string):
+    try:
+        major_version = int(version_string.split('.')[0])
+        return major_version >= 17
+    except (ValueError, IndexError):
+        return False
+
+
+def is_major_version_less_than_16(version_string):
+    try:
+        major_version = int(version_string.split('.')[0])
+        return major_version < 16
+    except (ValueError, IndexError):
+        return False
+
+
+def version_check(version_string):
+    try:
+        version_parts = version_string.split('.')
+        major_version = int(version_parts[0])
+        minor_version = int(version_parts[1]) if len(version_parts) > 1 else 0
+
+        if major_version == 17 and 0 <= minor_version <= 3:
+            if sys.platform == 'win32':
+                logger.info("Windows Driver Install Required")
+            return True
+        else:
+            return False
+    except (ValueError, IndexError) as e:
+        logger.error(f"Driver check error: {e}")
+        return False
+
+
+def get_devices_with_retry(max_attempts=10):
+    if sys.platform == 'win32':
+        logger.info(f"iOS Version: {state.ios_version}")
+        if version_check(state.ios_version):
+            logger.info("Windows Driver Install Required")
+            cli_install_wetest_drivers()
+    for attempt in range(1, max_attempts + 1):
+        try:
+            devices = asyncio.run(get_rsds(state.timeout))
+            if devices:
+                return devices
+            else:
+                logger.warning(f"Attempt {attempt}: No devices found")
+        except Exception as e:
+            logger.warning(f"Attempt {attempt}: Error occurred - {e}")
+        time.sleep(1)
+    raise RuntimeError("No devices found after multiple attempts. Ensure you are running PearPort as sudo/Administrator.")
+
+
+def get_wifi_with_retry(max_attempts=10):
+    for attempt in range(1, max_attempts + 1):
+        try:
+            logger.info("Discovering Wifi Devices - This may take a while...")
+            devices = asyncio.run(get_remote_pairing_tunnel_services(state.timeout))
+            if devices:
+                if state.udid:
+                    for device in devices:
+                        if device.remote_identifier == state.udid:
+                            logger.info(f"Device found with udid: {state.udid}.")
+                            state.wifi_address = device.hostname
+                            state.wifi_port = device.port
+                            return device
+                else:
+                    return devices
+            else:
+                logger.warning(f"Attempt {attempt}: No devices found")
+        except Exception as e:
+            logger.warning(f"Attempt {attempt}: Error occurred - {e}")
+        time.sleep(1)
+    raise RuntimeError("No devices found after multiple attempts.")
+
+
+def check_pair_record(udid):
+    logger.info(f"Connection Type: {state.connection_type}")
+    home = get_home_folder()
+    logger.info(f"Pair Record Home: {home}")
+    filename = get_remote_pairing_record_filename(udid)
+    logger.info(f"Pair Record File: {filename}")
+    state.pair_record = get_preferred_pair_record(udid, home)
+    return state.pair_record
+
+
+def check_developer_mode(udid, connection_type):
+    try:
+        logger.info("Check Developer Mode")
+
+        async def _check():
+            if state.wifihost:
+                pair_record = None
+                real_udid = state.udid or udid
+                if real_udid:
+                    try:
+                        cache_folder = create_pairing_records_cache_folder()
+                        pair_record = await get_preferred_pair_record(real_udid, cache_folder)
+                    except Exception:
+                        pass
+                lockdown = await create_using_tcp(
+                    hostname=state.wifihost, identifier=real_udid, pair_record=pair_record
+                )
+            else:
+                lockdown = await create_using_usbmux(udid, connection_type=connection_type, autopair=True)
+            return await lockdown.get_developer_mode_status()
+
+        result = asyncio.run(_check())
+        logger.info(f"Developer Mode: {result}")
+        return bool(result)
+    except subprocess.CalledProcessError:
+        return False
+
+
+def enable_developer_mode(udid, connection_type):
+    check_pair_record(udid)
+    home = get_home_folder()
+
+    if connection_type == "Network":
+        if state.pair_record is None:
+            logger.error("Network: No Pair Record Found. Please use a USB cable first.")
+            return False, "No Pair Record Found. Please use a USB cable first to create a pair record"
+
+    async def _enable():
+        ld = await create_using_usbmux(udid, connection_type=connection_type, autopair=True, pairing_records_cache_folder=home)
+        await AmfiService(ld).enable_developer_mode()
+
+    try:
+        asyncio.run(_enable())
+        logger.info("Enable complete, mount developer image...")
+        mount_developer_image_internal()
+    except DeviceHasPasscodeSetError:
+        msg = "Error: Device has a passcode set. Please temporarily remove the passcode and run PearPort again."
+        logger.error(msg)
+        return False, msg
+
+    return True, None
+
+
+def mount_developer_image_internal():
+    async def _mount():
+        ld = await create_using_usbmux(state.udid, autopair=True)
+        logger.info(f"mount lockdown: {ld}")
+        await auto_mount(ld)
+    asyncio.run(_mount())
+
+
+def check_rsd_data():
+    max_attempts = 30
+    attempts = 0
+    while attempts < max_attempts:
+        if state.rsd_host is not None and state.rsd_port is not None:
+            return True
+        time.sleep(1)
+        attempts += 1
+    return False
+
+
+# --- Tunnel functions ---
+
+def run_tunnel(service_provider):
+    try:
+        asyncio.run(start_quic_tunnel(service_provider))
+    except Exception as e:
+        logger.error(f"QUIC tunnel thread error: {e}", exc_info=True)
+
+
+def start_tunnel_thread(service_provider):
+    state.terminate_tunnel = False
+    thread = threading.Thread(target=run_tunnel, args=(service_provider,))
+    thread.start()
+
+
+async def start_quic_tunnel(service_provider):
+    logger.info("Start USB QUIC tunnel")
+    stop_remoted_if_required()
+    service = await create_core_device_tunnel_service_using_rsd(service_provider, autopair=True)
+    async with service.start_quic_tunnel() as tunnel_result:
+        resume_remoted_if_required()
+        logger.info(f"QUIC Address: {tunnel_result.address}")
+        logger.info(f"QUIC Port: {tunnel_result.port}")
+        state.rsd_host = tunnel_result.address
+        state.rsd_port = str(tunnel_result.port)
+        while not state.terminate_tunnel:
+            await asyncio.sleep(.5)
+
+
+def run_tcp_tunnel(service_provider):
+    try:
+        asyncio.run(start_tcp_tunnel(service_provider))
+    except Exception as e:
+        logger.error(f"TCP tunnel thread error: {e}", exc_info=True)
+
+
+def start_tcp_tunnel_thread(service_provider):
+    state.terminate_tunnel = False
+    thread = threading.Thread(target=run_tcp_tunnel, args=(service_provider,))
+    thread.start()
+
+
+async def start_tcp_tunnel(service_provider):
+    logger.info("Start USB TCP tunnel")
+    stop_remoted_if_required()
+    lockdown = await create_using_usbmux(state.udid, autopair=True)
+    service = await CoreDeviceTunnelProxy.create(lockdown)
+    async with service.start_tcp_tunnel() as tunnel_result:
+        logger.info(f"TCP Address: {tunnel_result.address}")
+        logger.info(f"TCP Port: {tunnel_result.port}")
+        state.rsd_host = tunnel_result.address
+        state.rsd_port = str(tunnel_result.port)
+        while not state.terminate_tunnel:
+            await asyncio.sleep(.5)
+
+
+def start_wifi_tunnel_thread():
+    state.terminate_tunnel = False
+    thread = threading.Thread(target=run_wifi_tunnel)
+    thread.start()
+
+
+def run_wifi_tunnel():
+    try:
+        if version_check(state.ios_version):
+            asyncio.run(start_wifi_quic_tunnel())
+        else:
+            asyncio.run(start_wifi_tcp_tunnel())
+    except Exception as e:
+        logger.error(f"Error in run_wifi_tunnel: {e}")
+
+
+async def start_wifi_tcp_tunnel():
+    logger.info("Start Wifi TCP Tunnel")
+    stop_remoted_if_required()
+    if state.wifihost:
+        pair_record = None
+        if state.udid:
+            try:
+                cache_folder = create_pairing_records_cache_folder()
+                pair_record = await get_preferred_pair_record(state.udid, cache_folder)
+            except Exception:
+                pass
+        lockdown = await create_using_tcp(hostname=state.wifihost, identifier=state.udid, pair_record=pair_record)
+    else:
+        lockdown = await create_using_usbmux(state.udid)
+    service = await CoreDeviceTunnelProxy.create(lockdown)
+    async with service.start_tcp_tunnel() as tunnel_result:
+        resume_remoted_if_required()
+        logger.info(f'RSD Address: {tunnel_result.address}')
+        logger.info(f'RSD Port: {tunnel_result.port}')
+        state.rsd_host = tunnel_result.address
+        state.rsd_port = str(tunnel_result.port)
+        while not state.terminate_tunnel:
+            await asyncio.sleep(.5)
+
+
+async def start_wifi_quic_tunnel():
+    logger.info("Start Wifi QUIC Tunnel")
+    stop_remoted_if_required()
+    service = await create_core_device_tunnel_service_using_remotepairing(
+        state.udid, state.wifi_address, state.wifi_port
+    )
+    async with service.start_quic_tunnel() as tunnel_result:
+        resume_remoted_if_required()
+        logger.info(f'RSD Address: {tunnel_result.address}')
+        logger.info(f'RSD Port: {tunnel_result.port}')
+        state.rsd_host = tunnel_result.address
+        state.rsd_port = str(tunnel_result.port)
+        while not state.terminate_tunnel:
+            await asyncio.sleep(.5)
+
+
+# --- Routes ---
+
+@device_bp.route('/list_devices')
+def py_list_devices():
+    try:
+        connected_devices = {}
+        try:
+            all_devices = asyncio.run(list_devices())
+        except Exception as e:
+            logger.warning(f"usbmux list_devices failed: {e}")
+            all_devices = []
+        logger.info(f"Raw Devices: {all_devices}")
+
+        if state.wifihost:
+            udid = state.udid
+            logger.info(f"Wifi requested to {state.wifihost}")
+            pair_record = None
+            if udid:
+                try:
+                    cache_folder = create_pairing_records_cache_folder()
+                    pair_record = asyncio.run(get_preferred_pair_record(udid, cache_folder))
+                    logger.info(f"Found pair record for {udid}")
+                except Exception as e:
+                    logger.warning(f"Could not load pair record for {udid}: {e}")
+            lockdown = asyncio.run(create_using_tcp(hostname=state.wifihost, identifier=udid, pair_record=pair_record))
+            info = lockdown.short_info
+            try:
+                asyncio.run(lockdown.set_enable_wifi_connections(True))
+            except Exception:
+                pass
+            # TCP lockdown returns hostname as Identifier — override with real UDID
+            if udid:
+                info['Identifier'] = udid
+            elif info.get('UniqueDeviceID'):
+                info['Identifier'] = info['UniqueDeviceID']
+            info['wifiState'] = True
+            info['ConnectionType'] = 'Network'
+            connection_type = "Manual Wifi"
+
+            if udid in connected_devices:
+                if connection_type in connected_devices[udid]:
+                    connected_devices[udid][connection_type].append(info)
+                else:
+                    connected_devices[udid][connection_type] = [info]
+            else:
+                connected_devices[udid] = {connection_type: [info]}
+
+        for device in all_devices:
+            udid = device.serial
+            connection_type = device.connection_type
+
+            async def _get_device_info(u, ct):
+                ld = await create_using_usbmux(u, connection_type=ct, autopair=True)
+                i = ld.short_info
+                try:
+                    wifi = await ld.get_enable_wifi_connections()
+                except Exception:
+                    wifi = False
+                if not wifi:
+                    try:
+                        await ld.set_enable_wifi_connections(True)
+                    except Exception:
+                        pass
+                    wifi = True
+                return i, wifi
+
+            info, wifi_connection_state = asyncio.run(_get_device_info(udid, connection_type))
+            info['wifiState'] = wifi_connection_state
+
+            if connection_type == "Network":
+                connection_type = "Wifi"
+
+            if udid in connected_devices:
+                if connection_type in connected_devices[udid]:
+                    connected_devices[udid][connection_type].append(info)
+                else:
+                    connected_devices[udid][connection_type] = [info]
+            else:
+                connected_devices[udid] = {connection_type: [info]}
+
+        logger.info(f"Connected Devices: {connected_devices}")
+        return jsonify(connected_devices)
+
+    except ConnectionAbortedError as e:
+        logger.error(f"ConnectionAbortedError: {e}")
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error(f"list_devices exception: {e}")
+        return jsonify({'error': str(e)}), 500
+
+
+@device_bp.route('/connect_device', methods=['POST'])
+def connect_device():
+    data = request.get_json()
+    logger.info(f"Connect Device Data: {data}")
+
+    state.udid = data.get('udid', None)
+    state.connection_type = data.get('connType')
+
+    if state.udid in state.rsd_data_map:
+        if state.connection_type in state.rsd_data_map[state.udid]:
+            rsd_data = state.rsd_data_map[state.udid][state.connection_type]
+            state.rsd_host = rsd_data['host']
+            state.rsd_port = rsd_data['port']
+            logger.info("RSD already created. Reusing connection")
+            return jsonify({'rsd_data': rsd_data})
+
+    if not check_developer_mode(state.udid, state.connection_type):
+        return jsonify({'developer_mode_required': 'True'})
+
+    if state.connection_type == "USB":
+        return _connect_usb(data)
+    elif state.connection_type in ("Network", "Manual"):
+        check_pair_record(state.udid)
+        if state.pair_record is None:
+            logger.error("No Pair Record Found")
+            return jsonify({"Error": "No Pair Record Found"}), 400
+        return _connect_wifi(data)
+    else:
+        return jsonify({"error": "No matching connection type"}), 400
+
+
+def _connect_usb(data):
+    try:
+        state.udid = data.get('udid', None)
+        state.ios_version = data.get('ios_version')
+        state.connection_type = data.get('connType')
+        state.rsd_host = None
+        state.rsd_port = None
+
+        if state.ios_version and is_major_version_17_or_greater(state.ios_version):
+            logger.info("iOS 17+ detected")
+
+            if version_check(state.ios_version):
+                try:
+                    devices = get_devices_with_retry()
+                    rsd = [d for d in devices if d.udid == state.udid]
+                    if rsd:
+                        rsd = rsd[0]
+                    start_tunnel_thread(rsd)
+                except RuntimeError as e:
+                    logger.error(f"Error: {e}")
+                    return jsonify({'error': 'No Devices Found'}), 500
+            else:
+                state.lockdown = asyncio.run(create_using_usbmux(state.udid, autopair=True))
+                logger.info(f"Create Lockdown {state.lockdown}")
+                start_tcp_tunnel_thread(state.lockdown)
+
+            if not check_rsd_data():
+                logger.error("RSD Data is None, Perhaps the tunnel isn't established")
+            else:
+                logger.info(f"RSD Data: {state.rsd_host}:{state.rsd_port}")
+
+            state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
+                "host": state.rsd_host, "port": state.rsd_port
+            }
+            return jsonify({'rsd_data': {"host": state.rsd_host, "port": state.rsd_port}})
+
+        elif state.ios_version and not is_major_version_17_or_greater(state.ios_version):
+            rsd_data = (state.ios_version, state.udid)
+            state.lockdown = asyncio.run(create_using_usbmux(state.udid, autopair=True))
+            logger.info(f"Lockdown client = {state.lockdown}")
+            state.rsd_host, state.rsd_port = rsd_data
+            state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
+                "host": state.rsd_host, "port": state.rsd_port
+            }
+            return jsonify({'message': 'iOS version less than 17', 'rsd_data': rsd_data})
+        else:
+            return jsonify({'error': 'No iOS version present'}), 400
+    finally:
+        logger.info("Connect USB completed")
+
+
+def _connect_wifi(data):
+    try:
+        state.udid = data.get('udid', None)
+        state.ios_version = data.get('ios_version')
+        state.connection_type = data.get('connType')
+
+        if state.ios_version and is_major_version_17_or_greater(state.ios_version):
+            logger.info("iOS 17+ detected")
+
+            if state.wifihost:
+                # Manual wifi (e.g. hotspot) — skip Bonjour discovery
+                logger.info(f"Manual wifi mode — skipping Bonjour discovery, using {state.wifihost}")
+                state.wifi_address = state.wifihost
+                state.wifi_port = None
+            elif version_check(state.ios_version):
+                try:
+                    get_wifi_with_retry()
+                except RuntimeError as e:
+                    logger.error(f"Error: {e}")
+                    return jsonify({'error': 'No Devices Found'}), 500
+
+            state.rsd_host = None
+            state.rsd_port = None
+            start_wifi_tunnel_thread()
+
+            if not check_rsd_data():
+                logger.error("RSD Data is None, Perhaps the tunnel isn't established")
+
+            state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
+                "host": state.rsd_host, "port": state.rsd_port
+            }
+            return jsonify({'rsd_data': {"host": state.rsd_host, "port": state.rsd_port}})
+
+        elif state.ios_version and not is_major_version_17_or_greater(state.ios_version):
+            rsd_data = (state.ios_version, state.udid)
+            if state.wifihost:
+                pair_record = None
+                if state.udid:
+                    try:
+                        cache_folder = create_pairing_records_cache_folder()
+                        pair_record = asyncio.run(get_preferred_pair_record(state.udid, cache_folder))
+                    except Exception:
+                        pass
+                state.lockdown = asyncio.run(
+                    create_using_tcp(hostname=state.wifihost, identifier=state.udid, pair_record=pair_record)
+                )
+            else:
+                state.lockdown = asyncio.run(
+                    create_using_usbmux(state.udid, connection_type=state.connection_type, autopair=True)
+                )
+            logger.info(f"Lockdown client = {state.lockdown}")
+            state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
+                "host": state.rsd_host, "port": state.rsd_port
+            }
+            return jsonify({'message': 'iOS version less than 17', 'rsd_data': rsd_data})
+        else:
+            return jsonify({'error': 'No iOS version present'}), 400
+    finally:
+        logger.info("Connect Wifi completed")
+
+
+@device_bp.route('/stop_tunnel', methods=['POST'])
+def stop_tunnel_route():
+    logger.info("stop tunnel thread")
+    state.terminate_tunnel = True
+    return jsonify({"success": True, "message": "Tunnel stopped"})
+
+
+@device_bp.route('/disconnect', methods=['POST'])
+def disconnect_route():
+    logger.info("Disconnect: clearing cached RSD data and stopping tunnel")
+    # Clear the cached RSD map so reconnect creates a fresh tunnel
+    if state.udid and state.udid in state.rsd_data_map:
+        state.rsd_data_map.pop(state.udid, None)
+    state.rsd_host = None
+    state.rsd_port = None
+    state.terminate_tunnel = True
+    state.terminate_location = True
+    return jsonify({"success": True, "message": "Disconnected"})
+
+
+@device_bp.route('/enable_developer_mode', methods=['POST'])
+def enable_developer_mode_route():
+    try:
+        data = request.get_json()
+        state.udid = data.get('udid', None)
+        success, error_message = enable_developer_mode(state.udid, state.connection_type)
+        if success:
+            return jsonify({'success': True, 'udid': state.udid})
+        else:
+            return jsonify({'error': error_message}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@device_bp.route('/mount_developer_image', methods=['POST'])
+def mount_developer_image_route():
+    try:
+        mount_developer_image_internal()
+        return jsonify({"success": True, "message": "Developer image mounted successfully"})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500

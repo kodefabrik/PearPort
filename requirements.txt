@@ -1,0 +1,14 @@
+# PearPort - requirements
+# Python 3.11+ required
+# Install with: pip install -r requirements.txt
+#
+# IMPORTANT: pymobiledevice3 must be pinned to 8.2.4
+# Versions 9.x+ removed the DVT/LocationSimulation service required for GPS spoofing.
+
+pymobiledevice3==8.2.4
+Flask==3.1.3
+flask[async]            # Required for async def route handlers (installs asgiref)
+psutil==7.2.2
+pyuac==0.0.3
+Pillow                  # SVG→ICO conversion in build_exe.py; also a pymobiledevice3 dep
+aggdraw                 # SVG path rendering in build_exe.py (no system dependencies)
