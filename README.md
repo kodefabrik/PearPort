@@ -202,7 +202,7 @@ Open an **x64 Native Tools Command Prompt for VS** — the C++ compiler must be 
 Then:
 
 ```bat
-git clone <repo-url>
+git clone https://github.com/kodefabrik/PearPort.git
 cd PearPort
 pip install -r requirements.txt
 python run.py
@@ -211,7 +211,7 @@ python run.py
 ### macOS
 
 ```bash
-git clone <repo-url> && cd PearPort
+git clone https://github.com/kodefabrik/PearPort.git && cd PearPort
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 sudo venv/bin/python run.py
@@ -241,7 +241,7 @@ echo "tun" | sudo tee /etc/modules-load.d/tun.conf
 Then:
 
 ```bash
-git clone <repo-url> && cd PearPort
+git clone https://github.com/kodefabrik/PearPort.git && cd PearPort
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 sudo venv/bin/python run.py --no-browser
