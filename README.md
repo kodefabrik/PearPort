@@ -8,6 +8,36 @@ Connect over **USB cable** or **Wi-Fi** (both devices on the same network — fi
 
 ---
 
+## Demo
+
+Click any clip to open the higher-quality MP4.
+
+### Connect and spoof
+
+Switch between Standard, Hybrid and Satellite maps, connect to your iPhone, and teleport its GPS.
+
+[![PearPort switching map views, connecting to an iPhone and spoofing its GPS location](docs/media/connect-and-spoof.webp)](docs/media/connect-and-spoof.mp4)
+
+### Loop a route
+
+Draw a circular route and repeat it continuously.
+
+[![Drawing a circular route in PearPort and playing it on repeat](docs/media/route-loop.webp)](docs/media/route-loop.mp4)
+
+### Move back and forth
+
+On an open-ended route, Repeat walks to the end, turns around and comes back.
+
+[![The spoofed position walking to the end of a line and back again](docs/media/route-back-and-forth.webp)](docs/media/route-back-and-forth.mp4)
+
+### Change speed on the fly
+
+Switch between walking, running, riding and driving without stopping.
+
+[![Switching between walk, run, ride and drive speeds while a route is playing](docs/media/movement-speeds.webp)](docs/media/movement-speeds.mp4)
+
+---
+
 ## How It Works
 
 Apple devices determine location differently than Android. Instead of relying solely on GPS satellites, iPhone triangulates its position using nearby Wi-Fi access points — it scans for networks, sends the list to Apple's location services, and Apple returns the known positions of those access points. The device then triangulates its coordinates from that data, supplemented by GPS and cell tower signals.
