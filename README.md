@@ -96,13 +96,13 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 ### Windows
 
 1. Install [iTunes](https://www.apple.com/itunes/) (required for USB drivers)
-2. Download `PearPort.exe` from Releases
+2. Download `PearPort.exe` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest)
 3. Double-click `PearPort.exe` — accept the admin prompt
 4. Your browser opens automatically to the PearPort UI
 
 ### macOS
 
-1. Download `PearPort` from Releases
+1. Download `PearPort` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest)
 2. Run with sudo (required for device tunnel access):
    ```bash
    sudo ./PearPort
@@ -130,10 +130,10 @@ sudo modprobe tun
 echo "tun" | sudo tee /etc/modules-load.d/tun.conf
 ```
 
-Then run:
+Then download `PearPort` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest) and run:
 
 ```bash
-# 3. Download PearPort from Releases and make it executable
+# 3. Make it executable
 chmod +x PearPort
 
 # 4. Run as root (required for device tunnel access)
