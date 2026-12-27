@@ -1,4 +1,4 @@
-# PearPort
+# <picture><source media="(prefers-color-scheme: dark)" srcset="src/static/img/favicon-dark.svg"><img src="src/static/img/favicon.svg" alt="" height="36"></picture> PearPort
 
 **Computer-based GPS spoofing for iPhone and iPad — no extra hardware, no jailbreak, no distance limits.** Teleport anywhere, simulate realistic driving or walking routes along real roads, and move freely across the map. Works with every app on the device, including Find My.
 
@@ -10,31 +10,29 @@ Connect over **USB cable** or **Wi-Fi** (both devices on the same network — fi
 
 ## Demo
 
-Click any clip to open the higher-quality MP4.
-
 ### Connect and spoof
 
 Switch between Standard, Hybrid and Satellite maps, connect to your iPhone, and teleport its GPS.
 
-[![PearPort switching map views, connecting to an iPhone and spoofing its GPS location](docs/media/connect-and-spoof.webp)](docs/media/connect-and-spoof.mp4)
+![PearPort switching map views, connecting to an iPhone and spoofing its GPS location](docs/media/connect-and-spoof.webp)
 
 ### Loop a route
 
 Draw a circular route and repeat it continuously.
 
-[![Drawing a circular route in PearPort and playing it on repeat](docs/media/route-loop.webp)](docs/media/route-loop.mp4)
+![Drawing a circular route in PearPort and playing it on repeat](docs/media/route-loop.webp)
 
 ### Move back and forth
 
 On an open-ended route, Repeat walks to the end, turns around and comes back.
 
-[![The spoofed position walking to the end of a line and back again](docs/media/route-back-and-forth.webp)](docs/media/route-back-and-forth.mp4)
+![The spoofed position walking to the end of a line and back again](docs/media/route-back-and-forth.webp)
 
 ### Change speed on the fly
 
 Switch between walking, running, riding and driving without stopping.
 
-[![Switching between walk, run, ride and drive speeds while a route is playing](docs/media/movement-speeds.webp)](docs/media/movement-speeds.mp4)
+![Switching between walk, run, ride and drive speeds while a route is playing](docs/media/movement-speeds.webp)
 
 ---
 
