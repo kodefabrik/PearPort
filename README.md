@@ -2,7 +2,7 @@
 
 **Computer-based GPS spoofing for iPhone and iPad — no extra hardware, no jailbreak, no distance limits.** Teleport anywhere, simulate realistic driving or walking routes along real roads, and move freely across the map. Works with every app on the device, including Find My.
 
-PearPort is a standalone GUI wrapper around [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) that packages everything into a single executable — no Python installation, no pip, no dependencies. Download, run, and spoof. Available for Windows, macOS, and Linux.
+PearPort is a standalone GUI wrapper around [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) that packages everything into a single executable — no Python installation, no pip, no dependencies. Download, run, and spoof. Available for Windows and Linux, and on macOS from source.
 
 Connect over **USB cable** or **Wi-Fi** (both devices on the same network — first-time trust must be established over USB). A premium glassmorphic UI — frosted glass, fluid animations, dark mode — works beautifully on desktop and mobile browsers alike, consistent across all platforms.
 
@@ -91,7 +91,7 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ## Quick Start — Standalone Executable
 
-**No Python, no dependencies, no setup.** Download the executable for your platform, plug in your iPhone, and go.
+**No Python, no dependencies, no setup.** Download the executable for Windows or Linux, plug in your iPhone, and go.
 
 ### Windows
 
@@ -103,13 +103,7 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ### macOS
 
-1. Download `PearPort-macos` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest)
-2. Make it executable, then run with sudo (required for device tunnel access):
-   ```bash
-   chmod +x PearPort-macos
-   sudo ./PearPort-macos
-   ```
-3. Open **http://localhost:7654** in your browser
+There's no macOS download yet. PearPort still works on a Mac when you [run it from source](#running-from-source).
 
 ### Linux
 
