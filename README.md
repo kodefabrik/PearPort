@@ -294,7 +294,7 @@ src/
 | `pymobiledevice3==8.2.4` | iOS device communication, DVT framework, location simulation |
 | `Flask` + `flask[async]` | Web server with async route support |
 | `psutil` | Process management and cleanup |
-| `pyuac` | Windows admin elevation |
+| `pyuac` + `pywin32` | Windows admin elevation |
 
 ### Frontend Stack
 
