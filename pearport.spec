@@ -10,13 +10,6 @@ import importlib
 sys.path.insert(0, os.path.abspath('.'))
 from src import __version__
 
-# Locate site-packages directory
-_site_packages = None
-for p in sys.path:
-    if 'site-packages' in p and os.path.isdir(p):
-        _site_packages = p
-        break
-
 # Locate pytun_pmd3 package directory (contains wintun.dll loaded via ctypes)
 pytun_spec = importlib.util.find_spec('pytun_pmd3')
 pytun_datas = []
@@ -47,11 +40,14 @@ try:
 except ImportError:
     pass
 
-# Collect ALL dist-info metadata so importlib.metadata works at runtime
-_metadata_datas = []
-if _site_packages:
-    for dist_info in glob.glob(os.path.join(_site_packages, '*.dist-info')):
-        _metadata_datas.append((dist_info, os.path.basename(dist_info)))
+# Collect ALL dist-info metadata so importlib.metadata works at runtime.
+# Linux venvs can split packages across lib and lib64, or symlink one to the other.
+_dist_infos = {}
+for p in sys.path:
+    if 'site-packages' in p:
+        for dist_info in glob.glob(os.path.join(p, '*.dist-info')):
+            _dist_infos.setdefault(os.path.basename(dist_info), dist_info)
+_metadata_datas = [(path, name) for name, path in _dist_infos.items()]
 
 a = Analysis(
     ['run.py'],
