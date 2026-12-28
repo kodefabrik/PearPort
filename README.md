@@ -112,7 +112,7 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ### Linux
 
-Works on Ubuntu 22.04 and later, Debian 11 and later, and other 64-bit distros with glibc 2.31 or newer.
+Works on Ubuntu 22.04 and later, Debian 11 and later, and other 64-bit Intel/AMD distros with glibc 2.31 or newer.
 
 Linux requires two system packages that PearPort cannot bundle — they provide kernel-level USB and networking support:
 
@@ -338,6 +338,7 @@ src/
 |---------|-----|
 | No device appears | Check USB connection. On Linux, verify `usbmuxd` is running. On Windows, make sure iTunes is installed. |
 | Device not detected on Linux despite USB connected | `usbmuxd` may be stuck from a previous session. Restart it: `sudo systemctl restart usbmuxd`, then replug the cable and tap Trust on the device |
+| `PearPort-linux` fails with `GLIBC_... not found` or `Exec format error` | Your distro is too old, or your computer isn't 64-bit Intel/AMD. [Run from source](#running-from-source) instead |
 | "Trust This Computer" never appears | Unlock the device, unplug and replug the cable |
 | "PearPort needs root access" or `Operation not permitted` | Quit PearPort and start it with `sudo` (Linux and macOS) — creating the iOS 17+ device tunnel requires root |
 | Tunnel fails to start | On Linux, load the TUN module: `sudo modprobe tun` |
