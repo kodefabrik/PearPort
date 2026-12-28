@@ -596,18 +596,21 @@
   function setLocation() {
     apiPost('/set_location')
       .then(function (data) {
+        if (data.error) {
+          showToast('Could not set location: ' + data.error, 'error');
+          return;
+        }
         showToast(data.message || 'Location set', 'success');
         updateStatusDot('spoofing');
       })
       .catch(function (err) { console.error('Error setting location:', err); });
   }
 
-  function setLocationArrows() {
-    fetch('/set_location', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
-    }).catch(function (err) { console.error('Error:', err); });
+  // Sends the coordinates along: a separate /update_location could arrive too late
+  function moveDevice(lat, lng) {
+    apiPost('/set_location', { lat: lat, lng: lng })
+      .then(function (data) { if (data.error) console.error('Error moving device:', data.error); })
+      .catch(function (err) { console.error('Error moving device:', err); });
   }
 
   function stopLocation() {
@@ -755,7 +758,7 @@
     }
 
     setCoordinates(start[0], start[1]);
-    setLocationArrows();
+    moveDevice(start[0], start[1]);
 
     pb.animationId = requestAnimationFrame(animatePlayback);
     updatePlayButton(true);
@@ -798,7 +801,7 @@
         var finalPt = pb.points[pb.points.length - 1];
         if (pb.gpxMarker) pb.gpxMarker.setLatLng(finalPt);
         setCoordinates(finalPt[0], finalPt[1]);
-        setLocationArrows();
+        moveDevice(finalPt[0], finalPt[1]);
         finishPlayback();
         return;
       }
@@ -816,7 +819,7 @@
     // Throttle device updates to ~500ms
     if (now - lastDeviceUpdate > 500) {
       setCoordinates(lat, lng);
-      setLocationArrows();
+      moveDevice(lat, lng);
       lastDeviceUpdate = now;
     }
 
@@ -1147,8 +1150,8 @@
       default: return;
     }
     state.marker.setLatLng(newLL);
-    setLocationArrows();
     setCoordinates(newLL[0], newLL[1]);
+    moveDevice(newLL[0], newLL[1]);
     event.preventDefault();
   }
 

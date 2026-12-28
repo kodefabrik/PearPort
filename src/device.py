@@ -63,8 +63,7 @@ class DeviceState:
     location: Optional[str] = None
     terminate_tunnel: bool = False
     tunnel_error: Optional[str] = None
-    terminate_location: bool = False
-    location_threads: list = field(default_factory=list)
+    location_session: object = None
     pair_record: object = None
     wifihost: Optional[str] = None
     timeout: float = DEFAULT_BONJOUR_TIMEOUT
@@ -606,8 +605,10 @@ def disconnect_route():
         state.rsd_data_map.pop(state.udid, None)
     state.rsd_host = None
     state.rsd_port = None
+    # Restore real GPS while the tunnel is still up
+    if state.location_session is not None:
+        state.location_session.stop()
     state.terminate_tunnel = True
-    state.terminate_location = True
     return jsonify({"success": True, "message": "Disconnected"})
 
 

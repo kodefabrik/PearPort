@@ -42,7 +42,7 @@ Apple devices determine location differently than Android. Instead of relying so
 
 PearPort bypasses all of this at the system level — entirely from your computer, with no extra hardware. It connects to the device over USB or Wi-Fi (same network, after initial USB trust) and communicates through Apple's own Developer Tools (DVT) framework using the `DvtSecureSocketProxyService`. Through this channel, it calls `LocationSimulation.set(latitude, longitude)` — the same internal API that Xcode uses for location simulation during development. This overrides the entire location stack: GPS, Wi-Fi positioning, cell triangulation — everything. Every app on the device sees the spoofed coordinates, including Find My, Maps, and any location-based service. There is no distance limit.
 
-The spoofed location is maintained by sending coordinates to the device every ~500ms. When you stop, `LocationSimulation.clear()` is called and the device returns to real GPS.
+The spoofed location is held by keeping one session to the device open; routes send a new position through it every ~500ms. When you stop, `LocationSimulation.clear()` is called and the device returns to real GPS.
 
 ### Connection Flow
 

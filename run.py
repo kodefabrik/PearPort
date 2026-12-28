@@ -1,10 +1,32 @@
 #!/usr/bin/env python3
 """PearPort — GPS location spoofing tool for iOS devices."""
 
+import os
 import sys
 import time
+import signal
 import argparse
 import webbrowser
+
+
+def handle_ctrl_c():
+    """Shut down cleanly on the first Ctrl+C, and force quit on a second one.
+
+    One-file builds receive each Ctrl+C twice, from the terminal and from their
+    bootloader, so a signal right after the first is the same key press.
+    """
+    first = None
+
+    def on_interrupt(signum, frame):
+        nonlocal first
+        now = time.monotonic()
+        if first is None:
+            first = now
+            raise KeyboardInterrupt
+        if now - first > 1:
+            os._exit(130)
+
+    signal.signal(signal.SIGINT, on_interrupt)
 
 
 def main():
@@ -23,7 +45,6 @@ def main():
 
     # Windows admin check
     if sys.platform == 'win32':
-        import os
         import pyuac
         if os.environ.get('_PYI_SPLASH_IPC'):
             try:
@@ -54,15 +75,19 @@ def main():
         import threading
         threading.Thread(target=open_browser, daemon=True).start()
 
+    handle_ctrl_c()
     try:
         app.run(debug=False, use_reloader=False, port=chosen_port, host='0.0.0.0')
     except KeyboardInterrupt:
-        pass  # A one-file build receives Ctrl+C twice: from the terminal and its bootloader
+        pass
     finally:
         # These threads are not daemons, so the process can't exit until they stop
         from src.device import state
-        state.terminate_location = True
-        state.terminate_tunnel = True
+        from src.location import stop_session
+        try:
+            stop_session()
+        finally:
+            state.terminate_tunnel = True
 
 
 if __name__ == '__main__':
