@@ -73,8 +73,8 @@ For devices on iOS versions below 17, PearPort uses a direct lockdown connection
 - **Auto-Geolocation** — Map centers on your country automatically via IP geolocation — no manual panning on first launch
 - **Developer Mode** — PearPort detects whether Developer Mode is enabled and can activate it for you. If your device doesn't have Developer Mode enabled, you'll need to temporarily remove your passcode so PearPort can enable it — the app will guide you through this when needed
 - **Dark Mode** — Follows system theme automatically. Satellite and hybrid map views force dark mode for contrast
-- **Cross-Platform** — Runs natively on Linux, macOS, and Windows. Single-file executable — nothing to install
-- **Zero Dependencies for End Users** — Download the executable, plug in your iPhone, done. No Python, no pip, no command-line setup. iTunes required on Windows for USB drivers
+- **Cross-Platform** — Runs on Windows, Linux, and macOS. Single-file executables for Windows and Linux
+- **Zero Dependencies for End Users** — Download the executable, plug in your iPhone, done. No Python, no pip. Windows needs iTunes and Linux needs `usbmuxd` for USB
 
 ---
 
@@ -174,6 +174,7 @@ PearPort doesn't just set a static point — it can simulate realistic movement 
 --no-browser     Don't auto-open the browser
 --port 8080      Use a custom port (default: 7654)
 --udid <UDID>    Target a specific device
+--wifihost <IP>  Connect to a device at this Wi-Fi address
 --debug          Enable debug logging and print system diagnostics
 ```
 
@@ -200,18 +201,23 @@ Then:
 ```bat
 git clone https://github.com/kodefabrik/PearPort.git
 cd PearPort
-pip install -r requirements.txt
-python run.py
+py -3.15 -m venv venv
+venv\Scripts\python -m pip install -r requirements.txt
+venv\Scripts\python run.py
 ```
+
+Replace `3.15` with the Python version you have. `py -0p` lists them.
 
 ### macOS
 
 ```bash
 git clone https://github.com/kodefabrik/PearPort.git && cd PearPort
 python3 -m venv venv
-venv/bin/pip install -r requirements.txt
+venv/bin/pip install --prefer-binary -r requirements.txt
 sudo venv/bin/python run.py
 ```
+
+Open **http://localhost:7654** if your browser doesn't open by itself. `--prefer-binary` avoids having to compile a package on Intel Macs.
 
 ### Linux
 
@@ -249,10 +255,10 @@ sudo venv/bin/python run.py --no-browser
 
 Build a standalone executable for your platform. The same build process works on Windows, macOS, and Linux — PyInstaller produces a native binary for whichever OS you build on.
 
-```powershell
-# Windows
-pip install pyinstaller
-python build_exe.py
+```bat
+:: Windows (from the venv)
+venv\Scripts\python -m pip install pyinstaller
+venv\Scripts\python build_exe.py
 ```
 
 ```bash
@@ -261,7 +267,7 @@ venv/bin/pip install pyinstaller
 venv/bin/python build_exe.py
 ```
 
-Output: `dist/PearPort` (Linux/macOS) or `dist/PearPort.exe` (Windows), ~40 MB. Bundles Python, all dependencies, and the web UI into a single file.
+Output: `dist/PearPort` (Linux/macOS) or `dist/PearPort.exe` (Windows), about 40 to 55 MB. Bundles Python, all dependencies, and the web UI into a single file.
 
 ### Linux release build
 
@@ -301,6 +307,9 @@ src/
     js/pearport.js      Frontend logic (IIFE)
     img/favicon.svg     App icon (light)
     img/favicon-dark.svg App icon (dark)
+pearport.spec           PyInstaller configuration
+build_exe.py            Builds the executable for the current platform
+build_linux.sh          Builds the Linux release in Docker
 ```
 
 ### Key Dependencies
@@ -335,6 +344,7 @@ src/
 | "Trust This Computer" never appears | Unlock the device, unplug and replug the cable |
 | "PearPort needs root access" or `Operation not permitted` | Quit PearPort and start it with `sudo` (Linux and macOS) — creating the iOS 17+ device tunnel requires root |
 | Tunnel fails to start | On Linux, load the TUN module: `sudo modprobe tun` |
+| The Standard map says "API KEY REQUIRED" | Happens when you run from source or build without a map key. [Add one](#standard-map-api-key), or use the Hybrid or Satellite map |
 | Developer Mode won't enable | Temporarily remove your device passcode, then retry |
 | No pin appears when clicking the map | Press and hold on the spot without moving the pointer. Single and double clicks don't place a pin |
 | Location set but Maps shows real position | Force-close and reopen the app — Maps caches location aggressively |
