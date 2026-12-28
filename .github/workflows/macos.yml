@@ -1,0 +1,77 @@
+# Build the macOS releases. Start it from the Actions tab with "Run workflow".
+# Needs a repository secret named CARTO_KEY, the API key for the Standard map.
+name: Build for macOS
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.file }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            file: PearPort-macos-apple-silicon
+          - runner: macos-15-intel
+            file: PearPort-macos-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      FILE: ${{ matrix.file }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      - name: Install dependencies
+        run: python -m pip install --prefer-binary -r requirements.txt pyinstaller
+
+      - name: Add the map key
+        env:
+          CARTO_KEY: ${{ secrets.CARTO_KEY }}
+        run: |
+          if [ -z "$CARTO_KEY" ]; then
+            echo "::error::Add a repository secret named CARTO_KEY first"
+            exit 1
+          fi
+          printf '%s' "$CARTO_KEY" > carto_key.txt
+
+      - name: Build
+        run: |
+          python build_exe.py
+          mv dist/PearPort "dist/$FILE"
+
+      - name: Test
+        run: |
+          fail() { echo "::error::$1"; cat app.log; exit 1; }
+          "./dist/$FILE" --version
+          # shellcheck disable=SC2024  # The log should belong to this user, not root
+          sudo "./dist/$FILE" --no-browser --port 8080 > app.log 2>&1 &
+          app=$!
+          for _ in $(seq 60); do
+            curl -sf -o page.html http://localhost:8080/ && break
+            sleep 1
+          done
+          [ -s page.html ] || fail "PearPort did not start"
+          grep -q 'data-carto-key="[^"]' page.html || fail "The map key is missing"
+          for path in static/js/pearport.js static/css/pearport.css list_devices; do
+            curl -sf -m 60 -o /dev/null "http://localhost:8080/$path" || fail "/$path failed"
+          done
+          sudo pkill -INT -f -- '[-]-port 8080'
+          wait "$app" || fail "PearPort did not close cleanly"
+          ! grep -q Traceback app.log || fail "PearPort logged an error"
+          cat app.log
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/${{ matrix.file }}
+          archive: false
+          if-no-files-found: error
