@@ -102,10 +102,11 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ### macOS
 
-1. Download `PearPort` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest)
-2. Run with sudo (required for device tunnel access):
+1. Download `PearPort-macos` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest)
+2. Make it executable, then run with sudo (required for device tunnel access):
    ```bash
-   sudo ./PearPort
+   chmod +x PearPort-macos
+   sudo ./PearPort-macos
    ```
 3. Open **http://localhost:7654** in your browser
 
@@ -130,14 +131,14 @@ sudo modprobe tun
 echo "tun" | sudo tee /etc/modules-load.d/tun.conf
 ```
 
-Then download `PearPort` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest) and run:
+Then download `PearPort-linux` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest) and run:
 
 ```bash
 # 3. Make it executable
-chmod +x PearPort
+chmod +x PearPort-linux
 
 # 4. Run as root (required for device tunnel access)
-sudo ./PearPort --no-browser
+sudo ./PearPort-linux --no-browser
 ```
 
 Open **http://localhost:7654** in your browser.
