@@ -132,5 +132,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon='src/static/img/favicon.ico' if os.path.exists('src/static/img/favicon.ico') else None,
-    uac_admin=False,  # pyuac handles elevation — no double-prompt
+    uac_admin=True,  # Windows asks for admin rights before starting the exe
 )

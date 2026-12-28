@@ -57,7 +57,7 @@ def can_create_tunnel():
         return os.geteuid() == 0
     if sys.platform == 'darwin':
         return os.geteuid() == 0
-    return True  # Windows: run.py has already elevated through pyuac
+    return True  # Windows: already elevated, by the exe's manifest or by run.py
 
 
 def elevated_command():

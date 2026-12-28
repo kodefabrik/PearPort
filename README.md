@@ -97,8 +97,9 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 1. Install [iTunes](https://www.apple.com/itunes/) (required for USB drivers)
 2. Download `PearPort.exe` from [Releases](https://github.com/kodefabrik/PearPort/releases/latest)
-3. Double-click `PearPort.exe` — accept the admin prompt
-4. Your browser opens automatically to the PearPort UI
+3. Double-click `PearPort.exe`. If Windows says it protected your PC, click **More info**, then **Run anyway** (the file isn't signed)
+4. Accept the admin prompt
+5. Your browser opens automatically to the PearPort UI
 
 ### macOS
 

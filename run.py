@@ -43,9 +43,7 @@ def main():
 
     print(f'PearPort v{__version__}')
 
-    # Windows admin check
     if sys.platform == 'win32':
-        import pyuac
         if os.environ.get('_PYI_SPLASH_IPC'):
             try:
                 import pyi_splash
@@ -53,10 +51,13 @@ def main():
                 pyi_splash.close()
             except Exception:
                 pass
-        if not pyuac.isUserAdmin():
-            print("Relaunching as Admin")
-            pyuac.runAsAdmin()
-            return
+        # Windows elevates the exe itself, see uac_admin in pearport.spec
+        if not getattr(sys, 'frozen', False):
+            import pyuac
+            if not pyuac.isUserAdmin():
+                print("Relaunching as Admin")
+                pyuac.runAsAdmin()
+                return
 
     if args.debug:
         from src.utils import print_diagnostics_banner
