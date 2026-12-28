@@ -152,7 +152,7 @@ Open **http://localhost:7654** in your browser.
 2. Tap **Trust** on the iPhone when prompted
 3. Click **Refresh** in PearPort to detect the device
 4. Select the device and click **Connect**
-5. Long-press the map or search for a location
+5. Drop a pin: **long-press** the map (click or tap and hold without moving — double-clicking doesn't work), or search for a location
 6. Click **Teleport** to spoof the GPS
 7. Use arrow keys to nudge the position in real-time
 8. Click **Stop** to restore real GPS
@@ -319,6 +319,7 @@ src/
 | "PearPort needs root access" or `Operation not permitted` | Quit PearPort and start it with `sudo` (Linux and macOS) — creating the iOS 17+ device tunnel requires root |
 | Tunnel fails to start | On Linux, load the TUN module: `sudo modprobe tun` |
 | Developer Mode won't enable | Temporarily remove your device passcode, then retry |
+| No pin appears when clicking the map | Press and hold on the spot without moving the pointer. Single and double clicks don't place a pin |
 | Location set but Maps shows real position | Force-close and reopen the app — Maps caches location aggressively |
 | `ModuleNotFoundError: pymobiledevice3.services.dvt...` | Wrong version installed — must be exactly `pymobiledevice3==8.2.4` |
 | `RuntimeError: Install Flask with the 'async' extra` | Run `pip install flask[async]` inside the venv |
