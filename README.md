@@ -80,7 +80,7 @@ For devices on iOS versions below 17, PearPort uses a direct lockdown connection
 
 ## Compatibility
 
-- **iOS 17.0 and above**, including iOS 26.3.1+
+- **iOS 17.0 and above**, including iOS 27.2.1+
 - iPhone and iPad
 
 ### Why pymobiledevice3 8.2.4?
