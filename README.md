@@ -2,7 +2,7 @@
 
 **Computer-based GPS spoofing for iPhone and iPad — no extra hardware, no jailbreak, no distance limits.** Teleport anywhere, simulate realistic driving or walking routes along real roads, and move freely across the map. Works with every app on the device, including Find My.
 
-PearPort is a standalone GUI wrapper around [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) that packages everything into a single executable — no Python installation, no pip, no dependencies. Download, run, and spoof. Available for Windows and Linux, and on macOS from source.
+PearPort is a standalone GUI wrapper around [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) that packages everything into a single executable — no Python installation, no pip, no dependencies. Download, run, and spoof. Available for Windows, macOS, and Linux.
 
 Connect over **USB cable** or **Wi-Fi** (both devices on the same network — first-time trust must be established over USB). A premium glassmorphic UI — frosted glass, fluid animations, dark mode — works beautifully on desktop and mobile browsers alike, consistent across all platforms.
 
@@ -73,7 +73,7 @@ For devices on iOS versions below 17, PearPort uses a direct lockdown connection
 - **Auto-Geolocation** — Map centers on your country automatically via IP geolocation — no manual panning on first launch
 - **Developer Mode** — PearPort detects whether Developer Mode is enabled and can activate it for you. If your device doesn't have Developer Mode enabled, you'll need to temporarily remove your passcode so PearPort can enable it — the app will guide you through this when needed
 - **Dark Mode** — Follows system theme automatically. Satellite and hybrid map views force dark mode for contrast
-- **Cross-Platform** — Runs on Windows, Linux, and macOS. Single-file executables for Windows and Linux
+- **Cross-Platform** — Runs on Windows, macOS, and Linux as a single-file executable
 - **Zero Dependencies for End Users** — Download the executable, plug in your iPhone, done. No Python, no pip. Windows needs iTunes and Linux needs `usbmuxd` for USB
 
 ---
@@ -91,7 +91,7 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ## Quick Start — Standalone Executable
 
-**No Python, no dependencies, no setup.** Download the executable for Windows or Linux, plug in your iPhone, and go.
+**No Python, no dependencies, no setup.** Download the executable for your platform, plug in your iPhone, and go.
 
 ### Windows
 
@@ -103,7 +103,21 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ### macOS
 
-There's no macOS download yet. PearPort still works on a Mac when you [run it from source](#running-from-source).
+Works on macOS 11 and later. To see which file you need, open **Apple menu > About This Mac**.
+
+1. Download it from [Releases](https://github.com/kodefabrik/PearPort/releases/latest):
+   - **Chip: Apple M1 or newer:** `PearPort-macos-apple-silicon`
+   - **Processor: Intel:** `PearPort-macos-intel`
+2. Open Terminal and run these commands. On an Intel Mac, use the other file name:
+   ```bash
+   cd ~/Downloads
+   chmod +x PearPort-macos-apple-silicon
+   xattr -c PearPort-macos-apple-silicon
+   sudo ./PearPort-macos-apple-silicon
+   ```
+3. Open **http://localhost:7654** if your browser doesn't open by itself
+
+> macOS blocks downloaded apps that aren't signed with an Apple developer account. The `xattr` command allows this one. `sudo` is needed to create the device tunnel.
 
 ### Linux
 
@@ -279,6 +293,10 @@ A Linux executable only runs on systems as new as the one it was built on. To bu
 
 This builds inside Debian 11 and writes `dist/PearPort-linux`, which runs on Ubuntu 22.04 and later, Debian 11 and later, and other distros with glibc 2.31 or newer.
 
+### macOS release build
+
+You don't need a Mac. The **Build for macOS** workflow in the repository's **Actions** tab builds and tests both macOS files. It needs a repository secret named `CARTO_KEY` with your [map key](#standard-map-api-key).
+
 ### Standard map API key
 
 The Standard map comes from CARTO, which requires a free API key. The Hybrid and Satellite maps work without one.
@@ -341,6 +359,8 @@ build_linux.sh          Builds the Linux release in Docker
 | No device appears | Check USB connection. On Linux, verify `usbmuxd` is running. On Windows, make sure iTunes is installed. |
 | Device not detected on Linux despite USB connected | `usbmuxd` may be stuck from a previous session. Restart it: `sudo systemctl restart usbmuxd`, then replug the cable and tap Trust on the device |
 | `PearPort-linux` fails with `GLIBC_... not found` or `Exec format error` | Your distro is too old, or your computer isn't 64-bit Intel/AMD. [Run from source](#running-from-source) instead |
+| macOS says it can't verify or open PearPort | Run `xattr -c` on the file, as shown in the [macOS steps](#macos) |
+| `Bad CPU type in executable` on a Mac | You have the file for the other type of Mac. Download the one that matches your chip |
 | "Trust This Computer" never appears | Unlock the device, unplug and replug the cable |
 | "PearPort needs root access" or `Operation not permitted` | Quit PearPort and start it with `sudo` (Linux and macOS) — creating the iOS 17+ device tunnel requires root |
 | Tunnel fails to start | On Linux, load the TUN module: `sudo modprobe tun` |
