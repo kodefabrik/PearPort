@@ -287,9 +287,7 @@ The Standard map comes from CARTO, which requires a free API key. The Hybrid and
 2. Create a file named `carto_key.txt` in the project folder containing only the key
 3. Run from source or build as usual
 
-The file is ignored by git, so the key is never committed. Builds bundle it, which means anyone you give the executable to could extract it — restrict the key in your CARTO account.
-
-`build_exe.py` auto-generates `src/static/img/favicon.ico` from `favicon-silver.svg` if it doesn't exist. You can also provide your own `.ico` before building and it will be used as-is.
+Git ignores this file, so your key stays out of your commits. You can limit where the key works in your CARTO account.
 
 ---
 
