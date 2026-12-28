@@ -316,6 +316,7 @@ src/
 | No device appears | Check USB connection. On Linux, verify `usbmuxd` is running. On Windows, make sure iTunes is installed. |
 | Device not detected on Linux despite USB connected | `usbmuxd` may be stuck from a previous session. Restart it: `sudo systemctl restart usbmuxd`, then replug the cable and tap Trust on the device |
 | "Trust This Computer" never appears | Unlock the device, unplug and replug the cable |
+| "PearPort needs root access" or `Operation not permitted` | Quit PearPort and start it with `sudo` (Linux and macOS) — creating the iOS 17+ device tunnel requires root |
 | Tunnel fails to start | On Linux, load the TUN module: `sudo modprobe tun` |
 | Developer Mode won't enable | Temporarily remove your device passcode, then retry |
 | Location set but Maps shows real position | Force-close and reopen the app — Maps caches location aggressively |

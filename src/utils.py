@@ -1,6 +1,7 @@
 import os
 import re
 import sys
+import shlex
 import signal
 import socket
 import random
@@ -23,6 +24,31 @@ platform = {
 }.get(current_platform, 'Unknown')
 
 is_windows = current_platform == 'win32'
+
+CAP_NET_ADMIN = 12  # Linux capability bit required to create a TUN interface
+
+
+def can_create_tunnel():
+    """Whether this process may create the network interface iOS 17+ tunnels need."""
+    if sys.platform == 'linux':
+        # Check the capability rather than the uid: containers can run as root without it.
+        try:
+            with open('/proc/self/status') as f:
+                for line in f:
+                    if line.startswith('CapEff:'):
+                        return bool(int(line.split()[1], 16) >> CAP_NET_ADMIN & 1)
+        except (OSError, ValueError, IndexError):
+            pass
+        return os.geteuid() == 0
+    if sys.platform == 'darwin':
+        return os.geteuid() == 0
+    return True  # Windows: run.py has already elevated through pyuac
+
+
+def elevated_command():
+    """The shell command that restarts PearPort as root with the same arguments."""
+    argv = sys.argv[1:] if getattr(sys, 'frozen', False) else sys.argv
+    return shlex.join(['sudo', sys.executable, *argv])
 
 
 def is_port_in_use(port):

@@ -30,6 +30,9 @@ from pymobiledevice3.osu.os_utils import get_os_utils
 from pymobiledevice3.bonjour import DEFAULT_BONJOUR_TIMEOUT
 from pymobiledevice3.pair_records import get_remote_pairing_record_filename, get_preferred_pair_record
 from pymobiledevice3.common import get_home_folder
+
+from src.utils import can_create_tunnel
+
 try:
     from pymobiledevice3.cli.remote import cli_install_wetest_drivers
 except ImportError:
@@ -39,6 +42,11 @@ except ImportError:
 logger = logging.getLogger("PearPort")
 
 device_bp = Blueprint('device', __name__)
+
+TUNNEL_PRIVILEGE_ERROR = (
+    "PearPort needs root access to connect to devices on iOS 17 or later. "
+    "Quit PearPort and start it again with sudo."
+)
 
 
 @dataclass
@@ -54,6 +62,7 @@ class DeviceState:
     lockdown: object = None
     location: Optional[str] = None
     terminate_tunnel: bool = False
+    tunnel_error: Optional[str] = None
     terminate_location: bool = False
     location_threads: list = field(default_factory=list)
     pair_record: object = None
@@ -213,15 +222,30 @@ def mount_developer_image_internal():
     asyncio.run(_mount())
 
 
-def check_rsd_data():
-    max_attempts = 30
-    attempts = 0
-    while attempts < max_attempts:
+def check_rsd_data(timeout=30):
+    """Wait for the tunnel thread to publish its address, or to fail."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         if state.rsd_host is not None and state.rsd_port is not None:
             return True
-        time.sleep(1)
-        attempts += 1
+        if state.tunnel_error is not None:
+            return False
+        time.sleep(0.1)
     return False
+
+
+def finish_tunnel_connect():
+    """Wait for the tunnel and build the response. Only a working tunnel is cached."""
+    if not check_rsd_data():
+        state.terminate_tunnel = True
+        error = state.tunnel_error or "Timed out waiting for the device tunnel"
+        logger.error(f"Tunnel not established: {error}")
+        return jsonify({'error': f"Could not create the device tunnel: {error}"}), 500
+
+    logger.info(f"RSD Data: {state.rsd_host}:{state.rsd_port}")
+    rsd_data = {"host": state.rsd_host, "port": state.rsd_port}
+    state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = rsd_data
+    return jsonify({'rsd_data': rsd_data})
 
 
 # --- Tunnel functions ---
@@ -231,10 +255,12 @@ def run_tunnel(service_provider):
         asyncio.run(start_quic_tunnel(service_provider))
     except Exception as e:
         logger.error(f"QUIC tunnel thread error: {e}", exc_info=True)
+        state.tunnel_error = str(e) or type(e).__name__
 
 
 def start_tunnel_thread(service_provider):
     state.terminate_tunnel = False
+    state.tunnel_error = None
     thread = threading.Thread(target=run_tunnel, args=(service_provider,))
     thread.start()
 
@@ -258,10 +284,12 @@ def run_tcp_tunnel(service_provider):
         asyncio.run(start_tcp_tunnel(service_provider))
     except Exception as e:
         logger.error(f"TCP tunnel thread error: {e}", exc_info=True)
+        state.tunnel_error = str(e) or type(e).__name__
 
 
 def start_tcp_tunnel_thread(service_provider):
     state.terminate_tunnel = False
+    state.tunnel_error = None
     thread = threading.Thread(target=run_tcp_tunnel, args=(service_provider,))
     thread.start()
 
@@ -282,6 +310,7 @@ async def start_tcp_tunnel(service_provider):
 
 def start_wifi_tunnel_thread():
     state.terminate_tunnel = False
+    state.tunnel_error = None
     thread = threading.Thread(target=run_wifi_tunnel)
     thread.start()
 
@@ -293,7 +322,8 @@ def run_wifi_tunnel():
         else:
             asyncio.run(start_wifi_tcp_tunnel())
     except Exception as e:
-        logger.error(f"Error in run_wifi_tunnel: {e}")
+        logger.error(f"Error in run_wifi_tunnel: {e}", exc_info=True)
+        state.tunnel_error = str(e) or type(e).__name__
 
 
 async def start_wifi_tcp_tunnel():
@@ -444,6 +474,10 @@ def connect_device():
             logger.info("RSD already created. Reusing connection")
             return jsonify({'rsd_data': rsd_data})
 
+    if is_major_version_17_or_greater(data.get('ios_version') or '') and not can_create_tunnel():
+        logger.error(TUNNEL_PRIVILEGE_ERROR)
+        return jsonify({'error': TUNNEL_PRIVILEGE_ERROR}), 403
+
     if not check_developer_mode(state.udid, state.connection_type):
         return jsonify({'developer_mode_required': 'True'})
 
@@ -485,15 +519,7 @@ def _connect_usb(data):
                 logger.info(f"Create Lockdown {state.lockdown}")
                 start_tcp_tunnel_thread(state.lockdown)
 
-            if not check_rsd_data():
-                logger.error("RSD Data is None, Perhaps the tunnel isn't established")
-            else:
-                logger.info(f"RSD Data: {state.rsd_host}:{state.rsd_port}")
-
-            state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
-                "host": state.rsd_host, "port": state.rsd_port
-            }
-            return jsonify({'rsd_data': {"host": state.rsd_host, "port": state.rsd_port}})
+            return finish_tunnel_connect()
 
         elif state.ios_version and not is_major_version_17_or_greater(state.ios_version):
             rsd_data = (state.ios_version, state.udid)
@@ -535,13 +561,7 @@ def _connect_wifi(data):
             state.rsd_port = None
             start_wifi_tunnel_thread()
 
-            if not check_rsd_data():
-                logger.error("RSD Data is None, Perhaps the tunnel isn't established")
-
-            state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
-                "host": state.rsd_host, "port": state.rsd_port
-            }
-            return jsonify({'rsd_data': {"host": state.rsd_host, "port": state.rsd_port}})
+            return finish_tunnel_connect()
 
         elif state.ios_version and not is_major_version_17_or_greater(state.ios_version):
             rsd_data = (state.ios_version, state.udid)

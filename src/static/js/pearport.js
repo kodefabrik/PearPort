@@ -222,14 +222,6 @@
     });
   }
 
-  function showTimeoutModal() {
-    showModal({
-      title: 'Connect Timeout',
-      body: '<p>Unable to create device tunnel within 60 seconds.</p><p>Please try to connect again.</p>',
-      buttons: [{ text: 'Close', cls: 'btn-secondary' }]
-    });
-  }
-
   function showErrorModal(message) {
     document.getElementById('connectText').textContent = 'Connect';
     document.getElementById('spinner').style.display = 'none';
@@ -555,7 +547,7 @@
         return;
       }
       if ('error' in data) {
-        showTimeoutModal();
+        showErrorModal(data.error);
         resetConnectUI();
         return;
       }

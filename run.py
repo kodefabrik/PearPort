@@ -58,7 +58,15 @@ def main():
         import threading
         threading.Thread(target=open_browser, daemon=True).start()
 
-    app.run(debug=False, use_reloader=False, port=chosen_port, host='0.0.0.0')
+    try:
+        app.run(debug=False, use_reloader=False, port=chosen_port, host='0.0.0.0')
+    except KeyboardInterrupt:
+        pass  # A one-file build receives Ctrl+C twice: from the terminal and its bootloader
+    finally:
+        # These threads are not daemons, so the process can't exit until they stop
+        from src.device import state
+        state.terminate_location = True
+        state.terminate_tunnel = True
 
 
 if __name__ == '__main__':

@@ -5,16 +5,9 @@ import logging
 from flask import Flask, jsonify, render_template, request
 
 from src import __version__
-from src.utils import platform, shutdown_server
-from src.device import device_bp, state
+from src.utils import can_create_tunnel, elevated_command, platform, shutdown_server
+from src.device import TUNNEL_PRIVILEGE_ERROR, device_bp, state
 from src.location import location_bp, stop_location
-
-
-# Check if running as sudo (macOS)
-sudo_message = ""
-if sys.platform == "darwin":
-    if os.geteuid() != 0:
-        sudo_message = "Not running as Sudo, this probably isn't going to work"
 
 
 def _get_base_path():
@@ -58,6 +51,11 @@ def create_app(wifihost=None, target_udid=None, debug=False):
 
     if debug:
         logger.debug("Debug logging enabled — writing to pearport_debug.log")
+
+    sudo_message = ""
+    if not can_create_tunnel():
+        sudo_message = TUNNEL_PRIVILEGE_ERROR
+        logger.warning(f"{TUNNEL_PRIVILEGE_ERROR} Run: {elevated_command()}")
 
     # Set device state from CLI args
     if wifihost:
