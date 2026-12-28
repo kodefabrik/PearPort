@@ -1,5 +1,5 @@
 # PearPort - requirements
-# Python 3.11+ required
+# Python 3.11 to 3.15 required (some dependencies do not support 3.16 yet)
 # Install with: pip install -r requirements.txt
 #
 # IMPORTANT: pymobiledevice3 must be pinned to 8.2.4

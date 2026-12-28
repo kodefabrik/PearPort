@@ -10,6 +10,7 @@ from pymobiledevice3.services.dvt.instruments.location_simulation import Locatio
 from pymobiledevice3.remote.remote_service_discovery import RemoteServiceDiscoveryService
 
 from src.device import state, is_major_version_17_or_greater
+from src.utils import run_coroutine
 
 logger = logging.getLogger("PearPort")
 
@@ -57,10 +58,9 @@ def start_set_location_thread(latitude, longitude):
     stop_set_location_thread()
     state.terminate_location = False
 
-    async def run_async():
-        await set_location_thread(latitude, longitude)
-
-    location_thread = threading.Thread(target=lambda: asyncio.run(run_async()))
+    location_thread = threading.Thread(
+        target=lambda: run_coroutine(set_location_thread(latitude, longitude))
+    )
     location_thread.start()
 
     def check_termination():
@@ -108,7 +108,12 @@ def set_location():
 
 
 @location_bp.route('/stop_location', methods=['POST'])
-async def stop_location():
+def stop_location():
+    # Not an async view: Flask would run it on the default loop, not run_coroutine's
+    return run_coroutine(clear_location())
+
+
+async def clear_location():
     try:
         stop_set_location_thread()
 

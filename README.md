@@ -188,7 +188,7 @@ If you prefer to run from source instead of the standalone executable:
 ### Windows
 
 1. Install [iTunes](https://www.apple.com/itunes/) (required for USB drivers)
-2. Install [Python 3.11+](https://www.python.org/downloads/)
+2. Install [Python 3.11–3.15](https://www.python.org/downloads/)
 3. Install [Visual Studio Build Tools for C++](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop Development with C++** workload — required to compile `lzfse`, a pymobiledevice3 dependency
 
 Open an **x64 Native Tools Command Prompt for VS** — the C++ compiler must be on PATH for `lzfse` to build. You can launch it from Start Menu, or from any terminal (no admin required):

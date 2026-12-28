@@ -5,6 +5,7 @@ import shlex
 import signal
 import socket
 import random
+import asyncio
 import threading
 import logging
 import platform as platform_mod
@@ -24,6 +25,20 @@ platform = {
 }.get(current_platform, 'Unknown')
 
 is_windows = current_platform == 'win32'
+
+# pymobiledevice3 needs the selector loop on Windows, where the default is the proactor loop
+LOOP_FACTORY = asyncio.SelectorEventLoop if is_windows else None
+
+
+def run_coroutine(coro):
+    """asyncio.run() on the right event loop for this platform.
+
+    Use this instead of asyncio.run(). It replaces the event loop policy, which
+    Python 3.16 removes. asyncio.run() itself only accepts loop_factory from 3.12.
+    """
+    with asyncio.Runner(loop_factory=LOOP_FACTORY) as runner:
+        return runner.run(coro)
+
 
 CAP_NET_ADMIN = 12  # Linux capability bit required to create a TUN interface
 
@@ -88,8 +103,7 @@ def clear_pearport():
 
 def shutdown_server(stop_location_fn, stop_tunnel_fn):
     logger.warning("shutdown server")
-    import asyncio
-    asyncio.run(stop_location_fn())
+    stop_location_fn()
     stop_tunnel_fn()
     terminate_threads()
     clear_pearport()

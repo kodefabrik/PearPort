@@ -31,7 +31,7 @@ from pymobiledevice3.bonjour import DEFAULT_BONJOUR_TIMEOUT
 from pymobiledevice3.pair_records import get_remote_pairing_record_filename, get_preferred_pair_record
 from pymobiledevice3.common import get_home_folder
 
-from src.utils import can_create_tunnel
+from src.utils import can_create_tunnel, run_coroutine
 
 try:
     from pymobiledevice3.cli.remote import cli_install_wetest_drivers
@@ -117,7 +117,7 @@ def get_devices_with_retry(max_attempts=10):
             cli_install_wetest_drivers()
     for attempt in range(1, max_attempts + 1):
         try:
-            devices = asyncio.run(get_rsds(state.timeout))
+            devices = run_coroutine(get_rsds(state.timeout))
             if devices:
                 return devices
             else:
@@ -132,7 +132,7 @@ def get_wifi_with_retry(max_attempts=10):
     for attempt in range(1, max_attempts + 1):
         try:
             logger.info("Discovering Wifi Devices - This may take a while...")
-            devices = asyncio.run(get_remote_pairing_tunnel_services(state.timeout))
+            devices = run_coroutine(get_remote_pairing_tunnel_services(state.timeout))
             if devices:
                 if state.udid:
                     for device in devices:
@@ -182,7 +182,7 @@ def check_developer_mode(udid, connection_type):
                 lockdown = await create_using_usbmux(udid, connection_type=connection_type, autopair=True)
             return await lockdown.get_developer_mode_status()
 
-        result = asyncio.run(_check())
+        result = run_coroutine(_check())
         logger.info(f"Developer Mode: {result}")
         return bool(result)
     except subprocess.CalledProcessError:
@@ -203,7 +203,7 @@ def enable_developer_mode(udid, connection_type):
         await AmfiService(ld).enable_developer_mode()
 
     try:
-        asyncio.run(_enable())
+        run_coroutine(_enable())
         logger.info("Enable complete, mount developer image...")
         mount_developer_image_internal()
     except DeviceHasPasscodeSetError:
@@ -219,7 +219,7 @@ def mount_developer_image_internal():
         ld = await create_using_usbmux(state.udid, autopair=True)
         logger.info(f"mount lockdown: {ld}")
         await auto_mount(ld)
-    asyncio.run(_mount())
+    run_coroutine(_mount())
 
 
 def check_rsd_data(timeout=30):
@@ -252,7 +252,7 @@ def finish_tunnel_connect():
 
 def run_tunnel(service_provider):
     try:
-        asyncio.run(start_quic_tunnel(service_provider))
+        run_coroutine(start_quic_tunnel(service_provider))
     except Exception as e:
         logger.error(f"QUIC tunnel thread error: {e}", exc_info=True)
         state.tunnel_error = str(e) or type(e).__name__
@@ -281,7 +281,7 @@ async def start_quic_tunnel(service_provider):
 
 def run_tcp_tunnel(service_provider):
     try:
-        asyncio.run(start_tcp_tunnel(service_provider))
+        run_coroutine(start_tcp_tunnel(service_provider))
     except Exception as e:
         logger.error(f"TCP tunnel thread error: {e}", exc_info=True)
         state.tunnel_error = str(e) or type(e).__name__
@@ -318,9 +318,9 @@ def start_wifi_tunnel_thread():
 def run_wifi_tunnel():
     try:
         if version_check(state.ios_version):
-            asyncio.run(start_wifi_quic_tunnel())
+            run_coroutine(start_wifi_quic_tunnel())
         else:
-            asyncio.run(start_wifi_tcp_tunnel())
+            run_coroutine(start_wifi_tcp_tunnel())
     except Exception as e:
         logger.error(f"Error in run_wifi_tunnel: {e}", exc_info=True)
         state.tunnel_error = str(e) or type(e).__name__
@@ -374,7 +374,7 @@ def py_list_devices():
     try:
         connected_devices = {}
         try:
-            all_devices = asyncio.run(list_devices())
+            all_devices = run_coroutine(list_devices())
         except Exception as e:
             logger.warning(f"usbmux list_devices failed: {e}")
             all_devices = []
@@ -387,14 +387,14 @@ def py_list_devices():
             if udid:
                 try:
                     cache_folder = create_pairing_records_cache_folder()
-                    pair_record = asyncio.run(get_preferred_pair_record(udid, cache_folder))
+                    pair_record = run_coroutine(get_preferred_pair_record(udid, cache_folder))
                     logger.info(f"Found pair record for {udid}")
                 except Exception as e:
                     logger.warning(f"Could not load pair record for {udid}: {e}")
-            lockdown = asyncio.run(create_using_tcp(hostname=state.wifihost, identifier=udid, pair_record=pair_record))
+            lockdown = run_coroutine(create_using_tcp(hostname=state.wifihost, identifier=udid, pair_record=pair_record))
             info = lockdown.short_info
             try:
-                asyncio.run(lockdown.set_enable_wifi_connections(True))
+                run_coroutine(lockdown.set_enable_wifi_connections(True))
             except Exception:
                 pass
             # TCP lockdown returns hostname as Identifier — override with real UDID
@@ -433,7 +433,7 @@ def py_list_devices():
                     wifi = True
                 return i, wifi
 
-            info, wifi_connection_state = asyncio.run(_get_device_info(udid, connection_type))
+            info, wifi_connection_state = run_coroutine(_get_device_info(udid, connection_type))
             info['wifiState'] = wifi_connection_state
 
             if connection_type == "Network":
@@ -515,7 +515,7 @@ def _connect_usb(data):
                     logger.error(f"Error: {e}")
                     return jsonify({'error': 'No Devices Found'}), 500
             else:
-                state.lockdown = asyncio.run(create_using_usbmux(state.udid, autopair=True))
+                state.lockdown = run_coroutine(create_using_usbmux(state.udid, autopair=True))
                 logger.info(f"Create Lockdown {state.lockdown}")
                 start_tcp_tunnel_thread(state.lockdown)
 
@@ -523,7 +523,7 @@ def _connect_usb(data):
 
         elif state.ios_version and not is_major_version_17_or_greater(state.ios_version):
             rsd_data = (state.ios_version, state.udid)
-            state.lockdown = asyncio.run(create_using_usbmux(state.udid, autopair=True))
+            state.lockdown = run_coroutine(create_using_usbmux(state.udid, autopair=True))
             logger.info(f"Lockdown client = {state.lockdown}")
             state.rsd_host, state.rsd_port = rsd_data
             state.rsd_data_map.setdefault(state.udid, {})[state.connection_type] = {
@@ -570,14 +570,14 @@ def _connect_wifi(data):
                 if state.udid:
                     try:
                         cache_folder = create_pairing_records_cache_folder()
-                        pair_record = asyncio.run(get_preferred_pair_record(state.udid, cache_folder))
+                        pair_record = run_coroutine(get_preferred_pair_record(state.udid, cache_folder))
                     except Exception:
                         pass
-                state.lockdown = asyncio.run(
+                state.lockdown = run_coroutine(
                     create_using_tcp(hostname=state.wifihost, identifier=state.udid, pair_record=pair_record)
                 )
             else:
-                state.lockdown = asyncio.run(
+                state.lockdown = run_coroutine(
                     create_using_usbmux(state.udid, connection_type=state.connection_type, autopair=True)
                 )
             logger.info(f"Lockdown client = {state.lockdown}")
