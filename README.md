@@ -112,6 +112,8 @@ Version 9.x+ of pymobiledevice3 removed `DvtSecureSocketProxyService` and `Locat
 
 ### Linux
 
+Works on Ubuntu 22.04 and later, Debian 11 and later, and other 64-bit distros with glibc 2.31 or newer.
+
 Linux requires two system packages that PearPort cannot bundle — they provide kernel-level USB and networking support:
 
 ```bash
@@ -265,6 +267,16 @@ venv/bin/python build_exe.py
 ```
 
 Output: `dist/PearPort` (Linux/macOS) or `dist/PearPort.exe` (Windows), ~40 MB. Bundles Python, all dependencies, and the web UI into a single file.
+
+### Linux release build
+
+A Linux executable only runs on systems as new as the one it was built on. To build one that also runs on older distros, use Docker:
+
+```bash
+./build_linux.sh
+```
+
+This builds inside Debian 11 and writes `dist/PearPort-linux`, which runs on Ubuntu 22.04 and later, Debian 11 and later, and other distros with glibc 2.31 or newer.
 
 ### Standard map API key
 
