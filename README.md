@@ -265,6 +265,16 @@ venv/bin/python build_exe.py
 
 Output: `dist/PearPort` (Linux/macOS) or `dist/PearPort.exe` (Windows), ~40 MB. Bundles Python, all dependencies, and the web UI into a single file.
 
+### Standard map API key
+
+The Standard map comes from CARTO, which requires a free API key. The Hybrid and Satellite maps work without one.
+
+1. Request a key at [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey)
+2. Create a file named `carto_key.txt` in the project folder containing only the key
+3. Run from source or build as usual
+
+The file is ignored by git, so the key is never committed. Builds bundle it, which means anyone you give the executable to could extract it — restrict the key in your CARTO account.
+
 `build_exe.py` auto-generates `src/static/img/favicon.ico` from `favicon-silver.svg` if it doesn't exist. You can also provide your own `.ico` before building and it will be used as-is.
 
 ---

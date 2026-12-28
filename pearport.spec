@@ -49,6 +49,9 @@ for p in sys.path:
             _dist_infos.setdefault(os.path.basename(dist_info), dist_info)
 _metadata_datas = [(path, name) for name, path in _dist_infos.items()]
 
+# CARTO API key for the Standard map. Not in git, so each builder adds their own.
+carto_datas = [('carto_key.txt', '.')] if os.path.exists('carto_key.txt') else []
+
 a = Analysis(
     ['run.py'],
     pathex=[os.path.abspath('.')],
@@ -59,7 +62,7 @@ a = Analysis(
         ('src/static', 'src/static'),
         # pymobiledevice3 — entire package (has certs, data files, resources)
         (pmd3_path, 'pymobiledevice3'),
-    ] + pytun_datas + construct_datas + certifi_datas + _metadata_datas,
+    ] + pytun_datas + construct_datas + certifi_datas + carto_datas + _metadata_datas,
     hiddenimports=[
         # pymobiledevice3 core
         'pymobiledevice3',

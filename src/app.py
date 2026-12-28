@@ -17,6 +17,19 @@ def _get_base_path():
     return os.path.dirname(os.path.abspath(__file__))
 
 
+def _load_carto_key():
+    """Return the CARTO API key the Standard map needs, or '' if there is none.
+
+    carto_key.txt sits in the project root and is ignored by git. Builds bundle it.
+    """
+    try:
+        path = os.path.join(os.path.dirname(_get_base_path()), 'carto_key.txt')
+        with open(path, encoding='utf-8-sig') as f:  # Notepad may add a byte order mark
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
 def create_app(wifihost=None, target_udid=None, debug=False):
     base = _get_base_path()
     app = Flask(
@@ -57,6 +70,10 @@ def create_app(wifihost=None, target_udid=None, debug=False):
         sudo_message = TUNNEL_PRIVILEGE_ERROR
         logger.warning(f"{TUNNEL_PRIVILEGE_ERROR} Run: {elevated_command()}")
 
+    carto_key = _load_carto_key()
+    if not carto_key:
+        logger.warning("No carto_key.txt found, so the Standard map will say \"API key required\". See the README.")
+
     # Set device state from CLI args
     if wifihost:
         state.wifihost = wifihost
@@ -69,7 +86,8 @@ def create_app(wifihost=None, target_udid=None, debug=False):
 
     @app.route('/')
     def index():
-        return render_template('map.html', platform=platform, sudo_message=sudo_message, version=__version__)
+        return render_template('map.html', platform=platform, sudo_message=sudo_message, version=__version__,
+                               carto_key=carto_key)
 
     @app.route('/exit', methods=['POST'])
     def exit_app():

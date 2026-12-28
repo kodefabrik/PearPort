@@ -44,6 +44,11 @@ def main():
         else:
             print(f'Warning: {svg_path} not found. Building without icon.')
 
+    key_path = os.path.join(project_root, 'carto_key.txt')
+    has_key = os.path.exists(key_path) and os.path.getsize(key_path) > 0
+    if not has_key:
+        print('Warning: no carto_key.txt. The Standard map will say "API key required". See the README.')
+
     print('\nBuilding PearPort executable...\n')
     result = subprocess.run(
         [sys.executable, '-m', 'PyInstaller', '--clean', spec_file],
@@ -59,6 +64,7 @@ def main():
     print(f'\nBuild successful!\nExecutable: {exe_path}')
     if os.path.exists(exe_path):
         print(f'Size: {os.path.getsize(exe_path) / 1_048_576:.1f} MB')
+    print(f'Standard map API key: {"included" if has_key else "MISSING"}')
 
 
 def _svg_to_ico(svg_path: str, ico_path: str) -> None:

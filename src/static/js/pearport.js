@@ -41,6 +41,9 @@
   };
 
   var platform = document.body.dataset.platform;
+  // CARTO serves the Standard map only with an API key
+  var cartoKey = document.body.dataset.cartoKey;
+  var cartoQuery = cartoKey ? '?key=' + encodeURIComponent(cartoKey) : '';
   var systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
   var orangeIcon = L.icon({
@@ -300,7 +303,7 @@
     L.control.zoom({ position: 'bottomright' }).addTo(state.map);
 
     // Standard — CartoDB Voyager (same in light and dark)
-    state.tileLayers.standard = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    state.tileLayers.standard = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png' + cartoQuery, {
       attribution: '&copy; OpenStreetMap &copy; CARTO',
       subdomains: 'abcd', maxZoom: 20
     });
@@ -372,7 +375,7 @@
 
   // ==================== Map Type Control ====================
   var mapTypePreviews = {
-    standard: 'https://basemaps.cartocdn.com/rastertiles/voyager/6/33/21@2x.png',
+    standard: 'https://basemaps.cartocdn.com/rastertiles/voyager/6/33/21@2x.png' + cartoQuery,
     hybrid: 'https://tiles.stadiamaps.com/tiles/alidade_satellite/6/33/21@2x.jpg',
     satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/6/21/33'
   };
