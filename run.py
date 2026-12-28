@@ -6,6 +6,7 @@ import sys
 import time
 import signal
 import argparse
+import warnings
 import webbrowser
 
 
@@ -61,6 +62,9 @@ def main():
     if args.debug:
         from src.utils import print_diagnostics_banner
         print_diagnostics_banner()
+
+    # From a text menu library that pymobiledevice3 loads and PearPort doesn't use
+    warnings.filterwarnings('ignore', message='unknown terminal capability')
 
     from src.app import create_app
     from src.utils import try_bind_listener_on_free_port
