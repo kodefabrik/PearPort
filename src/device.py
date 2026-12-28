@@ -1,10 +1,12 @@
 import sys
 import time
+import socket
 import asyncio
 import logging
 import threading
 import subprocess
 
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -249,6 +251,26 @@ def finish_tunnel_connect():
 
 # --- Tunnel functions ---
 
+@asynccontextmanager
+async def open_tunnel(tunnel):
+    """Open a pymobiledevice3 tunnel, and make sure it really ends when closed.
+
+    pymobiledevice3 reads the TUN interface in a thread. On Linux, closing the
+    interface doesn't interrupt that read, so the thread and the interface stay
+    until a packet happens to arrive, which can take minutes and blocks exiting.
+    Sending a packet into the closed tunnel ends the read right away.
+    """
+    address = None
+    try:
+        async with tunnel as tunnel_result:
+            address = tunnel_result.address
+            yield tunnel_result
+    finally:
+        if sys.platform == 'linux' and address:
+            with suppress(OSError), socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as sock:
+                sock.sendto(b'', (address, 9))  # Port 9 is "discard"
+
+
 def run_tunnel(service_provider):
     try:
         run_coroutine(start_quic_tunnel(service_provider))
@@ -268,7 +290,7 @@ async def start_quic_tunnel(service_provider):
     logger.info("Start USB QUIC tunnel")
     stop_remoted_if_required()
     service = await create_core_device_tunnel_service_using_rsd(service_provider, autopair=True)
-    async with service.start_quic_tunnel() as tunnel_result:
+    async with open_tunnel(service.start_quic_tunnel()) as tunnel_result:
         resume_remoted_if_required()
         logger.info(f"QUIC Address: {tunnel_result.address}")
         logger.info(f"QUIC Port: {tunnel_result.port}")
@@ -298,7 +320,7 @@ async def start_tcp_tunnel(service_provider):
     stop_remoted_if_required()
     lockdown = await create_using_usbmux(state.udid, autopair=True)
     service = await CoreDeviceTunnelProxy.create(lockdown)
-    async with service.start_tcp_tunnel() as tunnel_result:
+    async with open_tunnel(service.start_tcp_tunnel()) as tunnel_result:
         logger.info(f"TCP Address: {tunnel_result.address}")
         logger.info(f"TCP Port: {tunnel_result.port}")
         state.rsd_host = tunnel_result.address
@@ -340,7 +362,7 @@ async def start_wifi_tcp_tunnel():
     else:
         lockdown = await create_using_usbmux(state.udid)
     service = await CoreDeviceTunnelProxy.create(lockdown)
-    async with service.start_tcp_tunnel() as tunnel_result:
+    async with open_tunnel(service.start_tcp_tunnel()) as tunnel_result:
         resume_remoted_if_required()
         logger.info(f'RSD Address: {tunnel_result.address}')
         logger.info(f'RSD Port: {tunnel_result.port}')
@@ -356,7 +378,7 @@ async def start_wifi_quic_tunnel():
     service = await create_core_device_tunnel_service_using_remotepairing(
         state.udid, state.wifi_address, state.wifi_port
     )
-    async with service.start_quic_tunnel() as tunnel_result:
+    async with open_tunnel(service.start_quic_tunnel()) as tunnel_result:
         resume_remoted_if_required()
         logger.info(f'RSD Address: {tunnel_result.address}')
         logger.info(f'RSD Port: {tunnel_result.port}')
