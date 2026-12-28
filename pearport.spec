@@ -81,9 +81,7 @@ a = Analysis(
         'pymobiledevice3.remote.remote_service_discovery',
         'pymobiledevice3.remote.tunnel_service',
         'pymobiledevice3.remote.utils',
-        # CLI tools (WeTest drivers on Windows)
-        'pymobiledevice3.cli.remote',
-        'pymobiledevice3.cli.mounter',
+        'pymobiledevice3.services.mobile_image_mounter',
         # Flask async support
         'asgiref',
         'asgiref.sync',
@@ -97,9 +95,6 @@ a = Analysis(
         'packaging',
         'packaging.version',
         'packaging.requirements',
-        # pymobiledevice3 CLI deps
-        'inquirer3',
-        'readchar',
     ],
     hookspath=[],
     hooksconfig={},

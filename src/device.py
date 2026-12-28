@@ -13,10 +13,10 @@ from typing import Optional
 from flask import Blueprint, jsonify, request
 
 from pymobiledevice3.usbmux import list_devices
-from pymobiledevice3.cli.mounter import auto_mount
 from pymobiledevice3.lockdown import create_using_usbmux, create_using_tcp, get_mobdev2_lockdowns
 from pymobiledevice3.pair_records import get_preferred_pair_record, create_pairing_records_cache_folder
 from pymobiledevice3.services.amfi import AmfiService
+from pymobiledevice3.services.mobile_image_mounter import auto_mount
 from pymobiledevice3.exceptions import DeviceHasPasscodeSetError, NoDeviceConnectedError
 from pymobiledevice3.remote.remote_service_discovery import RemoteServiceDiscoveryService
 from pymobiledevice3.remote.utils import stop_remoted_if_required, resume_remoted_if_required, get_rsds
@@ -34,12 +34,6 @@ from pymobiledevice3.pair_records import get_remote_pairing_record_filename, get
 from pymobiledevice3.common import get_home_folder
 
 from src.utils import can_create_tunnel, run_coroutine
-
-try:
-    from pymobiledevice3.cli.remote import cli_install_wetest_drivers
-except ImportError:
-    def cli_install_wetest_drivers():
-        pass
 
 logger = logging.getLogger("PearPort")
 
@@ -115,7 +109,6 @@ def get_devices_with_retry(max_attempts=10):
         logger.info(f"iOS Version: {state.ios_version}")
         if version_check(state.ios_version):
             logger.info("Windows Driver Install Required")
-            cli_install_wetest_drivers()
     for attempt in range(1, max_attempts + 1):
         try:
             devices = run_coroutine(get_rsds(state.timeout))
