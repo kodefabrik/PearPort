@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **This is PearPort for desktop, which controls an iPhone or iPad from your computer over USB or Wi-Fi.**
+> To set the location on the iPhone itself, away from your computer, use [PearPort for iOS](https://github.com/kodefabrik/PearPort-iOS), a standalone app for iOS 27 or newer. It also works on mobile data and in Airplane Mode.
+
+
 # <picture><source media="(prefers-color-scheme: dark)" srcset="src/static/img/favicon-dark.svg"><img src="src/static/img/favicon.svg" alt="" height="36"></picture> PearPort
 
 **Computer-based GPS spoofing for iPhone and iPad — no extra hardware, no jailbreak, no distance limits.** Teleport anywhere, simulate realistic driving or walking routes along real roads, and move freely across the map. Works with every app on the device, including Find My.
